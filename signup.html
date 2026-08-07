@@ -129,9 +129,8 @@
     </footer>
 
     <script>
-      // Change this if your backend ever runs somewhere other than
-      // your own computer during development (e.g. after deploying).
-      const API_BASE = 'http://localhost:3000';
+      // Your live backend on Render, instead of your own computer.
+      const API_BASE = 'https://taskbuddy-backend-rdyo.onrender.com';
 
       const form = document.getElementById('signupForm');
       const errorBox = document.getElementById('signup-error');
@@ -173,7 +172,7 @@
           localStorage.setItem('taskbuddy_token', data.token);
           localStorage.setItem('taskbuddy_user', JSON.stringify(data.user));
 
-          window.location.href = 'index.html';
+          window.location.href = 'dashboard.html';
         } catch (error) {
           // This branch runs if the request couldn't even reach the
           // server at all — e.g. the backend isn't running.

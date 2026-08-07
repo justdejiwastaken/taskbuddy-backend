@@ -486,6 +486,41 @@ app.post('/api/groups', requireAuth, async (req, res) => {
 });
 
 // -----------------------------------------------------------
+// LIST every group the logged-in user belongs to
+// -----------------------------------------------------------
+// GET http://localhost:3000/api/groups
+// Header: Authorization: Bearer <token>
+//
+// This is what the dashboard uses to show "My Groups" and to
+// populate the "share with a group" dropdown when creating a task.
+
+app.get('/api/groups', requireAuth, async (req, res) => {
+  try {
+    const memberships = await prisma.groupMember.findMany({
+      where: { userId: req.user.userId },
+      include: {
+        group: {
+          include: {
+            members: {
+              include: { user: { select: { id: true, name: true, email: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    // We queried memberships, but the frontend just wants a plain
+    // list of groups — so unwrap one level.
+    const groups = memberships.map((m) => m.group);
+
+    res.json(groups);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Something went wrong fetching your groups.' });
+  }
+});
+
+// -----------------------------------------------------------
 // GET a group's details and its members
 // -----------------------------------------------------------
 // GET http://localhost:3000/api/groups/:id

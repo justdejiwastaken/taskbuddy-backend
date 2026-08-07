@@ -110,7 +110,8 @@
     </footer>
 
     <script>
-      const API_BASE = 'http://localhost:3000';
+      // Your live backend on Render, instead of your own computer.
+      const API_BASE = 'https://taskbuddy-backend-rdyo.onrender.com';
 
       const form = document.getElementById('loginForm');
       const errorBox = document.getElementById('login-error');
@@ -141,7 +142,7 @@
           localStorage.setItem('taskbuddy_token', data.token);
           localStorage.setItem('taskbuddy_user', JSON.stringify(data.user));
 
-          window.location.href = 'index.html';
+          window.location.href = 'dashboard.html';
         } catch (error) {
           errorBox.textContent = 'Could not reach the server. Is it running?';
           errorBox.style.display = 'block';
