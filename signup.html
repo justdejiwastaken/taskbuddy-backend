@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.1.2/css/fontawesome.min.css"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <title>Sign Up - Task Buddy</title>
+  </head>
+
+  <body>
+    <section class="auth">
+      <nav>
+        <a href="index.html" class="logo">
+          <img src="pics/logo.png" alt="Task Buddy logo" />
+        </a>
+        <div class="nav-links" id="navLinks">
+          <ul>
+            <li><a href="index.html">HOME</a></li>
+            <li><a href="signup.html" class="active">SIGN UP</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="auth-content">
+        <div class="auth-card">
+          <h1>Create your account</h1>
+          <p class="section-sub">
+            Start managing your tasks in less than 2 minutes
+          </p>
+
+          <p id="signup-error" class="auth-error" style="display: none"></p>
+
+          <form class="auth-form" id="signupForm">
+            <label for="name">Full Name</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              placeholder="Jane Doe"
+              required
+            />
+
+            <label for="email">Email Address</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              placeholder="you@example.com"
+              required
+            />
+
+            <label for="password">Password</label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              placeholder="Create a password"
+              required
+            />
+
+            <label for="confirm-password">Confirm Password</label>
+            <input
+              type="password"
+              id="confirm-password"
+              name="confirm-password"
+              placeholder="Re-enter your password"
+              required
+            />
+
+            <label class="auth-checkbox">
+              <input type="checkbox" required />
+              I agree to the Terms of Service and Privacy Policy
+            </label>
+
+            <button type="submit" class="auth-submit-btn">
+              CREATE ACCOUNT
+            </button>
+          </form>
+
+          <div class="auth-divider"><span>OR</span></div>
+
+          <button type="button" class="auth-google-btn">
+            <i class="fa-brands fa-google"></i> Sign up with Google
+          </button>
+
+          <p class="auth-footer-text">
+            Already have an account? <a href="login.html">Log in</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="footer-content">
+        <div class="footer-brand">
+          <h4>Task Buddy</h4>
+          <p>
+            The simplest way to manage your own tasks and stay in sync with
+            your group, all in one place.
+          </p>
+        </div>
+        <div class="footer-links">
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#faq">FAQ</a></li>
+            <li><a href="signup.html">Sign Up</a></li>
+          </ul>
+        </div>
+        <div class="footer-contact">
+          <h4>Contact Us</h4>
+          <p><a href="mailto:hello@taskbuddy.com">Task buddy via email</a></p>
+          <div class="footer-socials">
+            <ul>
+              <li><a href="#">Task buddy on X</a></li>
+              <li><a href="#">Task Buddy on Instagram</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2026 Task Buddy. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script>
+      // Change this if your backend ever runs somewhere other than
+      // your own computer during development (e.g. after deploying).
+      const API_BASE = 'http://localhost:3000';
+
+      const form = document.getElementById('signupForm');
+      const errorBox = document.getElementById('signup-error');
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault(); // stop the browser's default full-page reload on submit
+
+        errorBox.style.display = 'none';
+
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirm-password').value;
+
+        if (password !== confirmPassword) {
+          errorBox.textContent = 'Passwords do not match.';
+          errorBox.style.display = 'block';
+          return;
+        }
+
+        try {
+          const response = await fetch(`${API_BASE}/api/auth/signup`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, password }),
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            // The server sent back a real error (e.g. "email already exists")
+            errorBox.textContent = data.error || 'Something went wrong. Please try again.';
+            errorBox.style.display = 'block';
+            return;
+          }
+
+          // Success! Save the token so the rest of the app knows this
+          // person is logged in, then send them to the homepage.
+          localStorage.setItem('taskbuddy_token', data.token);
+          localStorage.setItem('taskbuddy_user', JSON.stringify(data.user));
+
+          window.location.href = 'index.html';
+        } catch (error) {
+          // This branch runs if the request couldn't even reach the
+          // server at all — e.g. the backend isn't running.
+          errorBox.textContent = 'Could not reach the server. Is it running?';
+          errorBox.style.display = 'block';
+        }
+      });
+    </script>
+  </body>
+</html>

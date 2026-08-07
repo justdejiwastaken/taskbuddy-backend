@@ -1,0 +1,91 @@
+// This file describes the shape of your database.
+// Every time you change something here, run:
+//   npx prisma migrate dev --name some_description
+// to apply the change to your actual database.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// A person who can log in to Task Buddy
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  // Relationships: things this user owns or belongs to
+  ownedGroups   Group[]        @relation("GroupOwner")
+  groupMemberships GroupMember[]
+  ownedTasks    Task[]
+
+  @@map("users")
+}
+
+// A group of people who share tasks together
+model Group {
+  id        String   @id @default(uuid())
+  name      String
+  ownerId   String
+  owner     User     @relation("GroupOwner", fields: [ownerId], references: [id])
+  createdAt DateTime @default(now())
+
+  members GroupMember[]
+  tasks   Task[]
+
+  @@map("groups")
+}
+
+// Connects a User to a Group they belong to (a "join table")
+model GroupMember {
+  id       String   @id @default(uuid())
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id])
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  role     String   @default("member") // "owner" or "member"
+  joinedAt DateTime @default(now())
+
+  @@unique([groupId, userId]) // a user can only join a group once
+  @@map("group_members")
+}
+
+// A single task, either personal (groupId is null) or shared (groupId is set)
+model Task {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  dueDate     DateTime?
+  status      String    @default("pending") // "pending" | "in_progress" | "done"
+  priority    String    @default("medium")  // "low" | "medium" | "high"
+
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id])
+
+  groupId String? // null = personal task, set = shared with that group
+  group   Group?  @relation(fields: [groupId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reminders Reminder[]
+
+  @@map("tasks")
+}
+
+// A scheduled point in time to remind someone about a task's deadline
+model Reminder {
+  id       String   @id @default(uuid())
+  taskId   String
+  task     Task     @relation(fields: [taskId], references: [id])
+  remindAt DateTime
+  sent     Boolean  @default(false)
+
+  @@map("reminders")
+}

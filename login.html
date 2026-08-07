@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.1.2/css/fontawesome.min.css"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <title>Log In - Task Buddy</title>
+  </head>
+
+  <body>
+    <section class="auth">
+      <nav>
+        <a href="index.html" class="logo">
+          <img src="pics/logo.png" alt="Task Buddy logo" />
+        </a>
+        <div class="nav-links" id="navLinks">
+          <ul>
+            <li><a href="index.html">HOME</a></li>
+            <li><a href="signup.html">SIGN UP</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="auth-content">
+        <div class="auth-card">
+          <h1>Welcome back</h1>
+          <p class="section-sub">Log in to keep track of your tasks</p>
+
+          <p id="login-error" class="auth-error" style="display: none"></p>
+
+          <form class="auth-form" id="loginForm">
+            <label for="email">Email Address</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              placeholder="you@example.com"
+              required
+            />
+
+            <div class="auth-label-row">
+              <label for="password">Password</label>
+              <a href="#" class="auth-inline-link">Forgot password?</a>
+            </div>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              placeholder="Enter your password"
+              required
+            />
+
+            <label class="auth-checkbox">
+              <input type="checkbox" checked />
+              Remember me
+            </label>
+
+            <button type="submit" class="auth-submit-btn">LOG IN</button>
+          </form>
+
+          <div class="auth-divider"><span>OR</span></div>
+
+          <button type="button" class="auth-google-btn">
+            <i class="fa-brands fa-google"></i> Log in with Google
+          </button>
+
+          <p class="auth-footer-text">
+            Don't have an account? <a href="signup.html">Sign up</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="footer-content">
+        <div class="footer-brand">
+          <h4>Task Buddy</h4>
+          <p>
+            The simplest way to manage your own tasks and stay in sync with your
+            group, all in one place.
+          </p>
+        </div>
+        <div class="footer-links">
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#faq">FAQ</a></li>
+            <li><a href="signup.html">Sign Up</a></li>
+          </ul>
+        </div>
+        <div class="footer-contact">
+          <h4>Contact Us</h4>
+          <p><a href="mailto:hello@taskbuddy.com">Task buddy via email</a></p>
+          <div class="footer-socials">
+            <ul>
+              <li><a href="#">Task buddy on X</a></li>
+              <li><a href="#">Task Buddy on Instagram</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2026 Task Buddy. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script>
+      const API_BASE = 'http://localhost:3000';
+
+      const form = document.getElementById('loginForm');
+      const errorBox = document.getElementById('login-error');
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        errorBox.style.display = 'none';
+
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        try {
+          const response = await fetch(`${API_BASE}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            errorBox.textContent = data.error || 'Something went wrong. Please try again.';
+            errorBox.style.display = 'block';
+            return;
+          }
+
+          localStorage.setItem('taskbuddy_token', data.token);
+          localStorage.setItem('taskbuddy_user', JSON.stringify(data.user));
+
+          window.location.href = 'index.html';
+        } catch (error) {
+          errorBox.textContent = 'Could not reach the server. Is it running?';
+          errorBox.style.display = 'block';
+        }
+      });
+    </script>
+  </body>
+</html>
