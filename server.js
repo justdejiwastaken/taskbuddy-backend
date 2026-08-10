@@ -353,6 +353,21 @@ app.put("/api/tasks/:id", requireAuth, async (req, res) => {
 
     const { title, description, dueDate, priority, status } = req.body;
 
+    // dueDate needs special handling, unlike the other fields above.
+    // For title/priority/etc., "not sent" and "sent as empty" look the
+    // same and both just mean "leave it alone." But for a due date,
+    // we need a THIRD option: "sent as null/empty on purpose, to clear
+    // it." The ?? trick above can't tell those apart — it treats null
+    // the same as "nothing sent." Checking whether the key exists in
+    // the request body at all lets us tell the difference:
+    //   - key missing entirely           -> keep the existing due date
+    //   - key present, with a real value -> update to that new date
+    //   - key present, but null/empty    -> clear the due date
+    let newDueDate = existingTask.dueDate;
+    if ("dueDate" in req.body) {
+      newDueDate = dueDate ? new Date(dueDate) : null;
+    }
+
     const updatedTask = await prisma.task.update({
       where: { id: req.params.id },
       data: {
@@ -360,7 +375,7 @@ app.put("/api/tasks/:id", requireAuth, async (req, res) => {
         // Otherwise keep whatever was already there.
         title: title ?? existingTask.title,
         description: description ?? existingTask.description,
-        dueDate: dueDate ? new Date(dueDate) : existingTask.dueDate,
+        dueDate: newDueDate,
         priority: priority ?? existingTask.priority,
         status: status ?? existingTask.status,
       },
@@ -451,7 +466,6 @@ app.delete("/api/tasks/:id", requireAuth, async (req, res) => {
         .json({ error: "Only the task owner can delete it." });
     }
 
-    await prisma.reminder.deleteMany({ where: { taskId: req.params.id } });
     await prisma.task.delete({ where: { id: req.params.id } });
 
     res.json({ message: "Task deleted." });
