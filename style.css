@@ -694,6 +694,17 @@ nav .fa {
   text-align: left;
 }
 
+.auth-success {
+  background: #eafaf1;
+  color: #1e8449;
+  border: 1px solid #c3ecd3;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;

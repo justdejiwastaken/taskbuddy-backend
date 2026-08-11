@@ -44,7 +44,9 @@
 
             <div class="auth-label-row">
               <label for="password">Password</label>
-              <a href="#" class="auth-inline-link">Forgot password?</a>
+              <a href="forgot-password.html" class="auth-inline-link"
+                >Forgot password?</a
+              >
             </div>
             <input
               type="password"
@@ -111,41 +113,42 @@
 
     <script>
       // Your live backend on Render, instead of your own computer.
-      const API_BASE = 'https://taskbuddy-backend-rdyo.onrender.com';
+      const API_BASE = "https://taskbuddy-backend-rdyo.onrender.com";
 
-      const form = document.getElementById('loginForm');
-      const errorBox = document.getElementById('login-error');
+      const form = document.getElementById("loginForm");
+      const errorBox = document.getElementById("login-error");
 
-      form.addEventListener('submit', async (event) => {
+      form.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        errorBox.style.display = 'none';
+        errorBox.style.display = "none";
 
-        const email = document.getElementById('email').value;
-        const password = document.getElementById('password').value;
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
 
         try {
           const response = await fetch(`${API_BASE}/api/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password }),
           });
 
           const data = await response.json();
 
           if (!response.ok) {
-            errorBox.textContent = data.error || 'Something went wrong. Please try again.';
-            errorBox.style.display = 'block';
+            errorBox.textContent =
+              data.error || "Something went wrong. Please try again.";
+            errorBox.style.display = "block";
             return;
           }
 
-          localStorage.setItem('taskbuddy_token', data.token);
-          localStorage.setItem('taskbuddy_user', JSON.stringify(data.user));
+          localStorage.setItem("taskbuddy_token", data.token);
+          localStorage.setItem("taskbuddy_user", JSON.stringify(data.user));
 
-          window.location.href = 'dashboard.html';
+          window.location.href = "dashboard.html";
         } catch (error) {
-          errorBox.textContent = 'Could not reach the server. Is it running?';
-          errorBox.style.display = 'block';
+          errorBox.textContent = "Could not reach the server. Is it running?";
+          errorBox.style.display = "block";
         }
       });
     </script>

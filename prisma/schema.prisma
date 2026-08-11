@@ -24,6 +24,7 @@ model User {
   ownedGroups   Group[]        @relation("GroupOwner")
   groupMemberships GroupMember[]
   ownedTasks    Task[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("users")
 }
@@ -88,4 +89,18 @@ model Reminder {
   sent     Boolean  @default(false)
 
   @@map("reminders")
+}
+
+// A one-time-use link sent by email so someone can reset a forgotten
+// password. It expires after an hour and can only be used once.
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("password_reset_tokens")
 }

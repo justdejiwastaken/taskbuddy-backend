@@ -13,6 +13,13 @@ const cron = require("node-cron");
 const nodemailer = require("nodemailer");
 const rateLimit = require("express-rate-limit");
 const { PrismaClient } = require("@prisma/client");
+const crypto = require("crypto"); // built into Node — no install needed
+
+// Where your frontend lives, used to build links inside emails (like
+// password reset links). Defaults to Live Server's usual address for
+// local testing; set a FRONTEND_URL environment variable on Render
+// once your frontend is deployed somewhere public.
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:5500";
 
 const app = express();
 const prisma = new PrismaClient(); // this is how your code talks to the database
@@ -134,6 +141,120 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Something went wrong logging you in." });
+  }
+});
+
+// ---------------------------------------------------------
+// FORGOT PASSWORD (step 1: request a reset link)
+// ---------------------------------------------------------
+// POST http://localhost:3000/api/auth/forgot
+// Body (JSON): { "email": "jane@example.com" }
+
+app.post("/api/auth/forgot", authLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: "Email is required." });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
+
+    // Important: we send back the EXACT SAME response whether or not
+    // this email actually has an account. If we said "no account
+    // found" for unknown emails and "check your inbox" for real
+    // ones, anyone could use this route to test which emails are
+    // registered on Task Buddy — a privacy leak called "email
+    // enumeration." Responding identically either way closes that off.
+    const genericMessage = {
+      message:
+        "If an account exists for that email, a password reset link has been sent.",
+    };
+
+    if (!user) {
+      return res.json(genericMessage);
+    }
+
+    // Generate a long random, unguessable token
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // valid for 1 hour
+
+    await prisma.passwordResetToken.create({
+      data: { token, userId: user.id, expiresAt },
+    });
+
+    const resetLink = `${FRONTEND_URL}/reset-password.html?token=${token}`;
+
+    if (transporter) {
+      const info = await transporter.sendMail({
+        from: '"Task Buddy" <reminders@taskbuddy.app>',
+        to: user.email,
+        subject: "Reset your Task Buddy password",
+        text: `Hi ${user.name},\n\nClick this link to reset your password:\n${resetLink}\n\nThis link expires in 1 hour. If you didn't request this, you can safely ignore this email.`,
+      });
+      console.log(
+        `Password reset email for ${user.email}: ${nodemailer.getTestMessageUrl(info)}`,
+      );
+    }
+
+    res.json(genericMessage);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+});
+
+// ---------------------------------------------------------
+// RESET PASSWORD (step 2: actually set the new password)
+// ---------------------------------------------------------
+// POST http://localhost:3000/api/auth/reset
+// Body (JSON): { "token": "the-long-token-from-the-email-link", "newPassword": "..." }
+
+app.post("/api/auth/reset", authLimiter, async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (!token || !newPassword) {
+      return res
+        .status(400)
+        .json({ error: "A token and a new password are both required." });
+    }
+
+    const resetToken = await prisma.passwordResetToken.findUnique({
+      where: { token },
+    });
+
+    // Reject if the token doesn't exist, was already used once before,
+    // or its expiry time has passed. All three get the same message
+    // on purpose — no need to tell an attacker which specific reason
+    // it failed for.
+    const tokenIsInvalid =
+      !resetToken || resetToken.used || resetToken.expiresAt < new Date();
+
+    if (tokenIsInvalid) {
+      return res.status(400).json({
+        error:
+          "This reset link is invalid or has expired. Please request a new one.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    await prisma.user.update({
+      where: { id: resetToken.userId },
+      data: { passwordHash },
+    });
+
+    // Mark it used immediately so this exact link can never be
+    // replayed to reset the password a second time.
+    await prisma.passwordResetToken.update({
+      where: { id: resetToken.id },
+      data: { used: true },
+    });
+
+    res.json({ message: "Your password has been reset. You can now log in." });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 });
 
@@ -755,10 +876,12 @@ app.delete("/api/groups/:id", requireAuth, async (req, res) => {
     res.json({ message: "Group deleted." });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
-      error:
-        "Something went wrong deleting the group. If it still has tasks attached, remove or reassign those first.",
-    });
+    res
+      .status(500)
+      .json({
+        error:
+          "Something went wrong deleting the group. If it still has tasks attached, remove or reassign those first.",
+      });
   }
 });
 
@@ -782,10 +905,12 @@ app.get("/api/calendar", requireAuth, async (req, res) => {
     const { start, end } = req.query;
 
     if (!start || !end) {
-      return res.status(400).json({
-        error:
-          "Both start and end query parameters are required, e.g. ?start=2026-08-01&end=2026-08-31",
-      });
+      return res
+        .status(400)
+        .json({
+          error:
+            "Both start and end query parameters are required, e.g. ?start=2026-08-01&end=2026-08-31",
+        });
     }
 
     const startDate = new Date(start);
