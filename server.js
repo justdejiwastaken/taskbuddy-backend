@@ -3,37 +3,48 @@
 // ---------------------------------------------------------
 
 // Loads the secrets from your .env file (DATABASE_URL, JWT_SECRET, etc.)
-require("dotenv").config();
+require('dotenv').config();
 
-const express = require("express");
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-const cors = require("cors");
-const cron = require("node-cron");
-const nodemailer = require("nodemailer");
-const rateLimit = require("express-rate-limit");
-const { PrismaClient } = require("@prisma/client");
-const crypto = require("crypto"); // built into Node — no install needed
+const express = require('express');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const cors = require('cors');
+const cron = require('node-cron');
+const nodemailer = require('nodemailer');
+const rateLimit = require('express-rate-limit');
+const { PrismaClient } = require('@prisma/client');
+const crypto = require('crypto'); // built into Node — no install needed
 
 // Where your frontend lives, used to build links inside emails (like
 // password reset links). Defaults to Live Server's usual address for
 // local testing; set a FRONTEND_URL environment variable on Render
 // once your frontend is deployed somewhere public.
-const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:5500";
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://127.0.0.1:5500';
 
 const app = express();
+
+// Render (and most hosting platforms) sit your app behind their own
+// proxy server, which adds an X-Forwarded-For header showing the
+// visitor's real IP address. Express ignores that header by default,
+// as a security precaution — trusting it blindly would let anyone
+// fake their IP just by setting that header themselves. Since
+// Render's proxy is legitimate, this line tells Express it's safe
+// to trust exactly one layer of proxy in front of it. Without this,
+// express-rate-limit can't tell requests apart by IP and throws the
+// validation error you saw.
+app.set('trust proxy', 1);
 const prisma = new PrismaClient(); // this is how your code talks to the database
 
-app.use(cors()); // allows your frontend (different address) to talk to this server
-app.use(express.json()); // lets your server understand JSON data sent by the frontend
+app.use(cors());          // allows your frontend (different address) to talk to this server
+app.use(express.json());  // lets your server understand JSON data sent by the frontend
 
 // ---------------------------------------------------------
 // A SIMPLE TEST ROUTE
 // ---------------------------------------------------------
 // Visit http://localhost:3000 in your browser to check the server is alive.
 
-app.get("/", (req, res) => {
-  res.json({ status: "ok" });
+app.get('/', (req, res) => {
+  res.json({ status: 'ok' });
 });
 
 // ---------------------------------------------------------
@@ -48,7 +59,7 @@ app.get("/", (req, res) => {
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 10,
-  message: { error: "Too many attempts. Please try again in 15 minutes." },
+  message: { error: 'Too many attempts. Please try again in 15 minutes.' },
 });
 
 // ---------------------------------------------------------
@@ -57,22 +68,18 @@ const authLimiter = rateLimit({
 // POST http://localhost:3000/api/auth/signup
 // Body (JSON): { "name": "Jane Doe", "email": "jane@example.com", "password": "something" }
 
-app.post("/api/auth/signup", authLimiter, async (req, res) => {
+app.post('/api/auth/signup', authLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
     if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({ error: "Name, email, and password are all required." });
+      return res.status(400).json({ error: 'Name, email, and password are all required.' });
     }
 
     // Check if someone already used this email
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return res
-        .status(409)
-        .json({ error: "An account with this email already exists." });
+      return res.status(409).json({ error: 'An account with this email already exists.' });
     }
 
     // Never store the real password. Scramble it first.
@@ -86,7 +93,7 @@ app.post("/api/auth/signup", authLimiter, async (req, res) => {
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" },
+      { expiresIn: '7d' }
     );
 
     res.status(201).json({
@@ -95,9 +102,7 @@ app.post("/api/auth/signup", authLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ error: "Something went wrong creating your account." });
+    res.status(500).json({ error: 'Something went wrong creating your account.' });
   }
 });
 
@@ -107,31 +112,29 @@ app.post("/api/auth/signup", authLimiter, async (req, res) => {
 // POST http://localhost:3000/api/auth/login
 // Body (JSON): { "email": "jane@example.com", "password": "something" }
 
-app.post("/api/auth/login", authLimiter, async (req, res) => {
+app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
     if (!email || !password) {
-      return res
-        .status(400)
-        .json({ error: "Email and password are required." });
+      return res.status(400).json({ error: 'Email and password are required.' });
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
-      return res.status(401).json({ error: "Incorrect email or password." });
+      return res.status(401).json({ error: 'Incorrect email or password.' });
     }
 
     // Compare the typed password against the stored scrambled version
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
     if (!passwordMatches) {
-      return res.status(401).json({ error: "Incorrect email or password." });
+      return res.status(401).json({ error: 'Incorrect email or password.' });
     }
 
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" },
+      { expiresIn: '7d' }
     );
 
     res.json({
@@ -140,7 +143,7 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong logging you in." });
+    res.status(500).json({ error: 'Something went wrong logging you in.' });
   }
 });
 
@@ -150,11 +153,11 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
 // POST http://localhost:3000/api/auth/forgot
 // Body (JSON): { "email": "jane@example.com" }
 
-app.post("/api/auth/forgot", authLimiter, async (req, res) => {
+app.post('/api/auth/forgot', authLimiter, async (req, res) => {
   try {
     const { email } = req.body;
     if (!email) {
-      return res.status(400).json({ error: "Email is required." });
+      return res.status(400).json({ error: 'Email is required.' });
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
@@ -166,8 +169,7 @@ app.post("/api/auth/forgot", authLimiter, async (req, res) => {
     // registered on Task Buddy — a privacy leak called "email
     // enumeration." Responding identically either way closes that off.
     const genericMessage = {
-      message:
-        "If an account exists for that email, a password reset link has been sent.",
+      message: 'If an account exists for that email, a password reset link has been sent.',
     };
 
     if (!user) {
@@ -175,7 +177,7 @@ app.post("/api/auth/forgot", authLimiter, async (req, res) => {
     }
 
     // Generate a long random, unguessable token
-    const token = crypto.randomBytes(32).toString("hex");
+    const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // valid for 1 hour
 
     await prisma.passwordResetToken.create({
@@ -188,18 +190,16 @@ app.post("/api/auth/forgot", authLimiter, async (req, res) => {
       const info = await transporter.sendMail({
         from: '"Task Buddy" <reminders@taskbuddy.app>',
         to: user.email,
-        subject: "Reset your Task Buddy password",
+        subject: 'Reset your Task Buddy password',
         text: `Hi ${user.name},\n\nClick this link to reset your password:\n${resetLink}\n\nThis link expires in 1 hour. If you didn't request this, you can safely ignore this email.`,
       });
-      console.log(
-        `Password reset email for ${user.email}: ${nodemailer.getTestMessageUrl(info)}`,
-      );
+      console.log(`Password reset email for ${user.email}: ${nodemailer.getTestMessageUrl(info)}`);
     }
 
     res.json(genericMessage);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -209,19 +209,15 @@ app.post("/api/auth/forgot", authLimiter, async (req, res) => {
 // POST http://localhost:3000/api/auth/reset
 // Body (JSON): { "token": "the-long-token-from-the-email-link", "newPassword": "..." }
 
-app.post("/api/auth/reset", authLimiter, async (req, res) => {
+app.post('/api/auth/reset', authLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body;
 
     if (!token || !newPassword) {
-      return res
-        .status(400)
-        .json({ error: "A token and a new password are both required." });
+      return res.status(400).json({ error: 'A token and a new password are both required.' });
     }
 
-    const resetToken = await prisma.passwordResetToken.findUnique({
-      where: { token },
-    });
+    const resetToken = await prisma.passwordResetToken.findUnique({ where: { token } });
 
     // Reject if the token doesn't exist, was already used once before,
     // or its expiry time has passed. All three get the same message
@@ -232,8 +228,7 @@ app.post("/api/auth/reset", authLimiter, async (req, res) => {
 
     if (tokenIsInvalid) {
       return res.status(400).json({
-        error:
-          "This reset link is invalid or has expired. Please request a new one.",
+        error: 'This reset link is invalid or has expired. Please request a new one.',
       });
     }
 
@@ -251,10 +246,10 @@ app.post("/api/auth/reset", authLimiter, async (req, res) => {
       data: { used: true },
     });
 
-    res.json({ message: "Your password has been reset. You can now log in." });
+    res.json({ message: 'Your password has been reset. You can now log in.' });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -266,10 +261,10 @@ app.post("/api/auth/reset", authLimiter, async (req, res) => {
 
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization; // expects: "Bearer <token>"
-  const token = authHeader && authHeader.split(" ")[1];
+  const token = authHeader && authHeader.split(' ')[1];
 
   if (!token) {
-    return res.status(401).json({ error: "No token provided. Please log in." });
+    return res.status(401).json({ error: 'No token provided. Please log in.' });
   }
 
   try {
@@ -277,9 +272,7 @@ function requireAuth(req, res, next) {
     req.user = decoded; // now every route below can use req.user.userId
     next(); // move on to the actual route
   } catch (error) {
-    return res
-      .status(401)
-      .json({ error: "Invalid or expired token. Please log in again." });
+    return res.status(401).json({ error: 'Invalid or expired token. Please log in again.' });
   }
 }
 
@@ -290,7 +283,7 @@ function requireAuth(req, res, next) {
 // Then call it again WITH the token you got from signup/login,
 // in the Authorization header as: Bearer <your-token-here>
 
-app.get("/api/me", requireAuth, async (req, res) => {
+app.get('/api/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user.userId },
     select: { id: true, name: true, email: true, createdAt: true },
@@ -343,12 +336,12 @@ async function canAccessTask(userId, task) {
 //   "groupId": null                        <- optional, only if sharing with a group
 // }
 
-app.post("/api/tasks", requireAuth, async (req, res) => {
+app.post('/api/tasks', requireAuth, async (req, res) => {
   try {
     const { title, description, dueDate, priority, groupId } = req.body;
 
     if (!title) {
-      return res.status(400).json({ error: "A task needs a title." });
+      return res.status(400).json({ error: 'A task needs a title.' });
     }
 
     // If they're trying to attach this task to a group, make sure
@@ -359,9 +352,7 @@ app.post("/api/tasks", requireAuth, async (req, res) => {
         where: { groupId_userId: { groupId, userId: req.user.userId } },
       });
       if (!membership) {
-        return res
-          .status(403)
-          .json({ error: "You're not a member of that group." });
+        return res.status(403).json({ error: "You're not a member of that group." });
       }
     }
 
@@ -370,7 +361,7 @@ app.post("/api/tasks", requireAuth, async (req, res) => {
         title,
         description: description || null,
         dueDate: dueDate ? new Date(dueDate) : null,
-        priority: priority || "medium",
+        priority: priority || 'medium',
         ownerId: req.user.userId,
         groupId: groupId || null,
       },
@@ -382,7 +373,7 @@ app.post("/api/tasks", requireAuth, async (req, res) => {
     res.status(201).json(task);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong creating the task." });
+    res.status(500).json({ error: 'Something went wrong creating the task.' });
   }
 });
 
@@ -392,7 +383,7 @@ app.post("/api/tasks", requireAuth, async (req, res) => {
 // GET http://localhost:3000/api/tasks
 // Header: Authorization: Bearer <token>
 
-app.get("/api/tasks", requireAuth, async (req, res) => {
+app.get('/api/tasks', requireAuth, async (req, res) => {
   try {
     // First, find every group this user belongs to.
     const memberships = await prisma.groupMember.findMany({
@@ -405,17 +396,18 @@ app.get("/api/tasks", requireAuth, async (req, res) => {
     // OR belong to any of those groups.
     const tasks = await prisma.task.findMany({
       where: {
-        OR: [{ ownerId: req.user.userId }, { groupId: { in: groupIds } }],
+        OR: [
+          { ownerId: req.user.userId },
+          { groupId: { in: groupIds } },
+        ],
       },
-      orderBy: { dueDate: "asc" },
+      orderBy: { dueDate: 'asc' },
     });
 
     res.json(tasks);
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ error: "Something went wrong fetching your tasks." });
+    res.status(500).json({ error: 'Something went wrong fetching your tasks.' });
   }
 });
 
@@ -425,25 +417,23 @@ app.get("/api/tasks", requireAuth, async (req, res) => {
 // GET http://localhost:3000/api/tasks/:id
 // Header: Authorization: Bearer <token>
 
-app.get("/api/tasks/:id", requireAuth, async (req, res) => {
+app.get('/api/tasks/:id', requireAuth, async (req, res) => {
   try {
     const task = await prisma.task.findUnique({ where: { id: req.params.id } });
 
     if (!task) {
-      return res.status(404).json({ error: "Task not found." });
+      return res.status(404).json({ error: 'Task not found.' });
     }
 
     const allowed = await canAccessTask(req.user.userId, task);
     if (!allowed) {
-      return res
-        .status(403)
-        .json({ error: "You don't have access to this task." });
+      return res.status(403).json({ error: "You don't have access to this task." });
     }
 
     res.json(task);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong fetching the task." });
+    res.status(500).json({ error: 'Something went wrong fetching the task.' });
   }
 });
 
@@ -455,21 +445,17 @@ app.get("/api/tasks/:id", requireAuth, async (req, res) => {
 // Body (JSON): any of the fields you want to change, e.g.
 // { "title": "Buy groceries and snacks", "priority": "high" }
 
-app.put("/api/tasks/:id", requireAuth, async (req, res) => {
+app.put('/api/tasks/:id', requireAuth, async (req, res) => {
   try {
-    const existingTask = await prisma.task.findUnique({
-      where: { id: req.params.id },
-    });
+    const existingTask = await prisma.task.findUnique({ where: { id: req.params.id } });
 
     if (!existingTask) {
-      return res.status(404).json({ error: "Task not found." });
+      return res.status(404).json({ error: 'Task not found.' });
     }
 
     const allowed = await canAccessTask(req.user.userId, existingTask);
     if (!allowed) {
-      return res
-        .status(403)
-        .json({ error: "You don't have access to this task." });
+      return res.status(403).json({ error: "You don't have access to this task." });
     }
 
     const { title, description, dueDate, priority, status } = req.body;
@@ -485,7 +471,7 @@ app.put("/api/tasks/:id", requireAuth, async (req, res) => {
     //   - key present, with a real value -> update to that new date
     //   - key present, but null/empty    -> clear the due date
     let newDueDate = existingTask.dueDate;
-    if ("dueDate" in req.body) {
+    if ('dueDate' in req.body) {
       newDueDate = dueDate ? new Date(dueDate) : null;
     }
 
@@ -509,7 +495,7 @@ app.put("/api/tasks/:id", requireAuth, async (req, res) => {
     res.json(updatedTask);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong updating the task." });
+    res.status(500).json({ error: 'Something went wrong updating the task.' });
   }
 });
 
@@ -520,29 +506,23 @@ app.put("/api/tasks/:id", requireAuth, async (req, res) => {
 // Header: Authorization: Bearer <token>
 // Body (JSON): { "status": "done" }   <- "pending" | "in_progress" | "done"
 
-app.patch("/api/tasks/:id/status", requireAuth, async (req, res) => {
+app.patch('/api/tasks/:id/status', requireAuth, async (req, res) => {
   try {
     const { status } = req.body;
-    const validStatuses = ["pending", "in_progress", "done"];
+    const validStatuses = ['pending', 'in_progress', 'done'];
 
     if (!validStatuses.includes(status)) {
-      return res
-        .status(400)
-        .json({ error: "Status must be pending, in_progress, or done." });
+      return res.status(400).json({ error: 'Status must be pending, in_progress, or done.' });
     }
 
-    const existingTask = await prisma.task.findUnique({
-      where: { id: req.params.id },
-    });
+    const existingTask = await prisma.task.findUnique({ where: { id: req.params.id } });
     if (!existingTask) {
-      return res.status(404).json({ error: "Task not found." });
+      return res.status(404).json({ error: 'Task not found.' });
     }
 
     const allowed = await canAccessTask(req.user.userId, existingTask);
     if (!allowed) {
-      return res
-        .status(403)
-        .json({ error: "You don't have access to this task." });
+      return res.status(403).json({ error: "You don't have access to this task." });
     }
 
     const updatedTask = await prisma.task.update({
@@ -553,9 +533,7 @@ app.patch("/api/tasks/:id/status", requireAuth, async (req, res) => {
     res.json(updatedTask);
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ error: "Something went wrong updating the status." });
+    res.status(500).json({ error: 'Something went wrong updating the status.' });
   }
 });
 
@@ -571,28 +549,24 @@ app.patch("/api/tasks/:id/status", requireAuth, async (req, res) => {
 // task. (Group owners/admins getting delete rights too is a
 // reasonable future upgrade once group roles are built out.)
 
-app.delete("/api/tasks/:id", requireAuth, async (req, res) => {
+app.delete('/api/tasks/:id', requireAuth, async (req, res) => {
   try {
-    const existingTask = await prisma.task.findUnique({
-      where: { id: req.params.id },
-    });
+    const existingTask = await prisma.task.findUnique({ where: { id: req.params.id } });
 
     if (!existingTask) {
-      return res.status(404).json({ error: "Task not found." });
+      return res.status(404).json({ error: 'Task not found.' });
     }
 
     if (existingTask.ownerId !== req.user.userId) {
-      return res
-        .status(403)
-        .json({ error: "Only the task owner can delete it." });
+      return res.status(403).json({ error: 'Only the task owner can delete it.' });
     }
 
     await prisma.task.delete({ where: { id: req.params.id } });
 
-    res.json({ message: "Task deleted." });
+    res.json({ message: 'Task deleted.' });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong deleting the task." });
+    res.status(500).json({ error: 'Something went wrong deleting the task.' });
   }
 });
 
@@ -620,12 +594,12 @@ app.delete("/api/tasks/:id", requireAuth, async (req, res) => {
 // "owner") in a single nested write, so they're immediately able
 // to see and add tasks to their own group.
 
-app.post("/api/groups", requireAuth, async (req, res) => {
+app.post('/api/groups', requireAuth, async (req, res) => {
   try {
     const { name } = req.body;
 
     if (!name) {
-      return res.status(400).json({ error: "A group needs a name." });
+      return res.status(400).json({ error: 'A group needs a name.' });
     }
 
     const group = await prisma.group.create({
@@ -633,7 +607,7 @@ app.post("/api/groups", requireAuth, async (req, res) => {
         name,
         ownerId: req.user.userId,
         members: {
-          create: { userId: req.user.userId, role: "owner" },
+          create: { userId: req.user.userId, role: 'owner' },
         },
       },
       include: {
@@ -646,7 +620,7 @@ app.post("/api/groups", requireAuth, async (req, res) => {
     res.status(201).json(group);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong creating the group." });
+    res.status(500).json({ error: 'Something went wrong creating the group.' });
   }
 });
 
@@ -659,7 +633,7 @@ app.post("/api/groups", requireAuth, async (req, res) => {
 // This is what the dashboard uses to show "My Groups" and to
 // populate the "share with a group" dropdown when creating a task.
 
-app.get("/api/groups", requireAuth, async (req, res) => {
+app.get('/api/groups', requireAuth, async (req, res) => {
   try {
     const memberships = await prisma.groupMember.findMany({
       where: { userId: req.user.userId },
@@ -667,9 +641,7 @@ app.get("/api/groups", requireAuth, async (req, res) => {
         group: {
           include: {
             members: {
-              include: {
-                user: { select: { id: true, name: true, email: true } },
-              },
+              include: { user: { select: { id: true, name: true, email: true } } },
             },
           },
         },
@@ -683,9 +655,7 @@ app.get("/api/groups", requireAuth, async (req, res) => {
     res.json(groups);
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ error: "Something went wrong fetching your groups." });
+    res.status(500).json({ error: 'Something went wrong fetching your groups.' });
   }
 });
 
@@ -699,18 +669,14 @@ app.get("/api/groups", requireAuth, async (req, res) => {
 // someone from snooping on a group's member list just by guessing
 // or brute-forcing its id.
 
-app.get("/api/groups/:id", requireAuth, async (req, res) => {
+app.get('/api/groups/:id', requireAuth, async (req, res) => {
   try {
     const membership = await prisma.groupMember.findUnique({
-      where: {
-        groupId_userId: { groupId: req.params.id, userId: req.user.userId },
-      },
+      where: { groupId_userId: { groupId: req.params.id, userId: req.user.userId } },
     });
 
     if (!membership) {
-      return res
-        .status(403)
-        .json({ error: "You're not a member of this group." });
+      return res.status(403).json({ error: "You're not a member of this group." });
     }
 
     const group = await prisma.group.findUnique({
@@ -723,13 +689,13 @@ app.get("/api/groups/:id", requireAuth, async (req, res) => {
     });
 
     if (!group) {
-      return res.status(404).json({ error: "Group not found." });
+      return res.status(404).json({ error: 'Group not found.' });
     }
 
     res.json(group);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong fetching the group." });
+    res.status(500).json({ error: 'Something went wrong fetching the group.' });
   }
 });
 
@@ -744,32 +710,26 @@ app.get("/api/groups/:id", requireAuth, async (req, res) => {
 // member invite others is a reasonable thing to allow later — this
 // is just the simpler, safer starting rule.)
 
-app.post("/api/groups/:id/invite", requireAuth, async (req, res) => {
+app.post('/api/groups/:id/invite', requireAuth, async (req, res) => {
   try {
     const { email } = req.body;
 
     if (!email) {
-      return res.status(400).json({ error: "An email address is required." });
+      return res.status(400).json({ error: 'An email address is required.' });
     }
 
-    const group = await prisma.group.findUnique({
-      where: { id: req.params.id },
-    });
+    const group = await prisma.group.findUnique({ where: { id: req.params.id } });
     if (!group) {
-      return res.status(404).json({ error: "Group not found." });
+      return res.status(404).json({ error: 'Group not found.' });
     }
 
     if (group.ownerId !== req.user.userId) {
-      return res
-        .status(403)
-        .json({ error: "Only the group owner can invite people." });
+      return res.status(403).json({ error: 'Only the group owner can invite people.' });
     }
 
     const invitedUser = await prisma.user.findUnique({ where: { email } });
     if (!invitedUser) {
-      return res
-        .status(404)
-        .json({ error: "No Task Buddy account found with that email." });
+      return res.status(404).json({ error: 'No Task Buddy account found with that email.' });
     }
 
     // Don't add the same person twice
@@ -777,20 +737,18 @@ app.post("/api/groups/:id/invite", requireAuth, async (req, res) => {
       where: { groupId_userId: { groupId: group.id, userId: invitedUser.id } },
     });
     if (alreadyMember) {
-      return res
-        .status(409)
-        .json({ error: "That person is already in the group." });
+      return res.status(409).json({ error: 'That person is already in the group.' });
     }
 
     const newMember = await prisma.groupMember.create({
-      data: { groupId: group.id, userId: invitedUser.id, role: "member" },
+      data: { groupId: group.id, userId: invitedUser.id, role: 'member' },
       include: { user: { select: { id: true, name: true, email: true } } },
     });
 
     res.status(201).json(newMember);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Something went wrong sending the invite." });
+    res.status(500).json({ error: 'Something went wrong sending the invite.' });
   }
 });
 
@@ -804,39 +762,29 @@ app.post("/api/groups/:id/invite", requireAuth, async (req, res) => {
 // themself this way (they'd need to delete the whole group instead,
 // below) — otherwise a group could end up with no owner at all.
 
-app.delete("/api/groups/:id/members/:userId", requireAuth, async (req, res) => {
+app.delete('/api/groups/:id/members/:userId', requireAuth, async (req, res) => {
   try {
-    const group = await prisma.group.findUnique({
-      where: { id: req.params.id },
-    });
+    const group = await prisma.group.findUnique({ where: { id: req.params.id } });
     if (!group) {
-      return res.status(404).json({ error: "Group not found." });
+      return res.status(404).json({ error: 'Group not found.' });
     }
 
     if (group.ownerId !== req.user.userId) {
-      return res
-        .status(403)
-        .json({ error: "Only the group owner can remove members." });
+      return res.status(403).json({ error: 'Only the group owner can remove members.' });
     }
 
     if (req.params.userId === group.ownerId) {
-      return res
-        .status(400)
-        .json({ error: "The owner cannot be removed from the group." });
+      return res.status(400).json({ error: 'The owner cannot be removed from the group.' });
     }
 
     await prisma.groupMember.delete({
-      where: {
-        groupId_userId: { groupId: req.params.id, userId: req.params.userId },
-      },
+      where: { groupId_userId: { groupId: req.params.id, userId: req.params.userId } },
     });
 
-    res.json({ message: "Member removed." });
+    res.json({ message: 'Member removed.' });
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ error: "Something went wrong removing that member." });
+    res.status(500).json({ error: 'Something went wrong removing that member.' });
   }
 });
 
@@ -854,34 +802,25 @@ app.delete("/api/groups/:id/members/:userId", requireAuth, async (req, res) => {
 // them to their individual owners as personal tasks before deleting
 // the group).
 
-app.delete("/api/groups/:id", requireAuth, async (req, res) => {
+app.delete('/api/groups/:id', requireAuth, async (req, res) => {
   try {
-    const group = await prisma.group.findUnique({
-      where: { id: req.params.id },
-    });
+    const group = await prisma.group.findUnique({ where: { id: req.params.id } });
     if (!group) {
-      return res.status(404).json({ error: "Group not found." });
+      return res.status(404).json({ error: 'Group not found.' });
     }
 
     if (group.ownerId !== req.user.userId) {
-      return res
-        .status(403)
-        .json({ error: "Only the group owner can delete the group." });
+      return res.status(403).json({ error: 'Only the group owner can delete the group.' });
     }
 
     // Remove all membership rows first, then the group itself.
     await prisma.groupMember.deleteMany({ where: { groupId: req.params.id } });
     await prisma.group.delete({ where: { id: req.params.id } });
 
-    res.json({ message: "Group deleted." });
+    res.json({ message: 'Group deleted.' });
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({
-        error:
-          "Something went wrong deleting the group. If it still has tasks attached, remove or reassign those first.",
-      });
+    res.status(500).json({ error: 'Something went wrong deleting the group. If it still has tasks attached, remove or reassign those first.' });
   }
 });
 
@@ -900,26 +839,19 @@ app.delete("/api/groups/:id", requireAuth, async (req, res) => {
 // frontend can drop each day's tasks straight onto a calendar grid
 // without having to sort/group anything itself.
 
-app.get("/api/calendar", requireAuth, async (req, res) => {
+app.get('/api/calendar', requireAuth, async (req, res) => {
   try {
     const { start, end } = req.query;
 
     if (!start || !end) {
-      return res
-        .status(400)
-        .json({
-          error:
-            "Both start and end query parameters are required, e.g. ?start=2026-08-01&end=2026-08-31",
-        });
+      return res.status(400).json({ error: 'Both start and end query parameters are required, e.g. ?start=2026-08-01&end=2026-08-31' });
     }
 
     const startDate = new Date(start);
     const endDate = new Date(end);
 
     if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-      return res
-        .status(400)
-        .json({ error: "start and end must be valid dates." });
+      return res.status(400).json({ error: 'start and end must be valid dates.' });
     }
 
     // Same "what can this user see" logic as GET /api/tasks
@@ -936,13 +868,13 @@ app.get("/api/calendar", requireAuth, async (req, res) => {
           { dueDate: { gte: startDate, lte: endDate } },
         ],
       },
-      orderBy: { dueDate: "asc" },
+      orderBy: { dueDate: 'asc' },
     });
 
     // Group the flat list into { "2026-08-10": [task, task], "2026-08-12": [task] }
     const groupedByDate = {};
     for (const task of tasks) {
-      const dateKey = task.dueDate.toISOString().split("T")[0]; // "2026-08-10T18:00:00Z" -> "2026-08-10"
+      const dateKey = task.dueDate.toISOString().split('T')[0]; // "2026-08-10T18:00:00Z" -> "2026-08-10"
       if (!groupedByDate[dateKey]) {
         groupedByDate[dateKey] = [];
       }
@@ -952,9 +884,7 @@ app.get("/api/calendar", requireAuth, async (req, res) => {
     res.json(groupedByDate);
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ error: "Something went wrong fetching the calendar." });
+    res.status(500).json({ error: 'Something went wrong fetching the calendar.' });
   }
 });
 
@@ -987,7 +917,7 @@ let transporter;
 async function setupEmail() {
   const testAccount = await nodemailer.createTestAccount();
   transporter = nodemailer.createTransport({
-    host: "smtp.ethereal.email",
+    host: 'smtp.ethereal.email',
     port: 587,
     secure: false,
     auth: {
@@ -995,9 +925,7 @@ async function setupEmail() {
       pass: testAccount.pass,
     },
   });
-  console.log(
-    "Test email account ready. Reminder emails will show as preview links in this terminal.",
-  );
+  console.log('Test email account ready. Reminder emails will show as preview links in this terminal.');
 }
 
 // -----------------------------------------------------------
@@ -1071,9 +999,7 @@ async function sendReminderEmail(reminder) {
     });
 
     // This is the fake-inbox preview link mentioned above.
-    console.log(
-      `Reminder email for ${person.email}: ${nodemailer.getTestMessageUrl(info)}`,
-    );
+    console.log(`Reminder email for ${person.email}: ${nodemailer.getTestMessageUrl(info)}`);
   }
 }
 
@@ -1085,7 +1011,7 @@ async function sendReminderEmail(reminder) {
 // Each run: find every reminder whose time has come and hasn't
 // been sent yet, email it, then mark it sent so it never fires twice.
 
-cron.schedule("* * * * *", async () => {
+cron.schedule('* * * * *', async () => {
   if (!transporter) return; // email setup hasn't finished yet, skip this tick
 
   const dueReminders = await prisma.reminder.findMany({

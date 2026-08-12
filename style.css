@@ -83,7 +83,7 @@ nav {
 }
 
 .nav-links ul li a:hover {
-  border-bottom: 2px solid #f44336;
+  border-bottom: 2px solid #55b9fc;
   transition: 0.5s;
 }
 
@@ -173,8 +173,8 @@ nav .fa {
 }
 
 .hero-btn:hover {
-  background: #d5372c;
-  border-color: #d5372c;
+  background: #55b9fc;
+  border-color: #55b9fc;
   transition: 0.5s;
 }
 
@@ -395,7 +395,7 @@ nav .fa {
   content: "+";
   font-size: 22px;
   font-weight: 700;
-  color: #f44336;
+  color: #55b9fc;
   line-height: 1;
   flex-shrink: 0;
   margin-left: 20px;
@@ -629,7 +629,7 @@ nav .fa {
 }
 
 .icons.fa {
-  color: #f44336;
+  color: #55b9fc;
   margin: 0 13px;
   cursor: pointer;
   padding: 18px 0;
@@ -637,7 +637,7 @@ nav .fa {
 
 /* Nav active state */
 .nav-links ul li a.active {
-  border-bottom: 2px solid #f44336;
+  border-bottom: 2px solid #55b9fc;
 }
 
 /* Auth (sign up) page */
@@ -737,7 +737,7 @@ nav .fa {
 .auth-inline-link {
   font-size: 12px;
   font-weight: 600;
-  color: #f44336;
+  color: #55b9fc;
   text-decoration: none;
 }
 
@@ -792,7 +792,7 @@ nav .fa {
 }
 
 .auth-submit-btn:hover {
-  background: #f44336;
+  background: #55b9fc;
 }
 
 .auth-divider {
@@ -851,7 +851,7 @@ nav .fa {
 }
 
 .auth-footer-text a {
-  color: #f44336;
+  color: #55b9fc;
   text-decoration: none;
   font-weight: 600;
 }
@@ -1001,7 +1001,7 @@ nav .fa {
 }
 
 .mini-btn:hover {
-  background: #f44336;
+  background: #55b9fc;
 }
 
 .task-form {
@@ -1141,7 +1141,7 @@ nav .fa {
 }
 
 .task-delete-btn:hover {
-  color: #f44336;
+  color: #55b9fc;
 }
 
 .task-card.task-editing {
@@ -1234,7 +1234,7 @@ nav .fa {
 }
 
 .task-save-btn:hover {
-  background: #f44336;
+  background: #55b9fc;
 }
 
 .task-cancel-btn {
@@ -1332,7 +1332,7 @@ footer {
 .footer-links ul li a:hover,
 .footer-socials ul li a:hover,
 .footer-contact a:hover {
-  color: #f44336;
+  color: #55b9fc;
 }
 
 .footer-socials {
